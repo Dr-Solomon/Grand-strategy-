@@ -1,0 +1,1819 @@
+By Solomon Abebe MD, MPH/RH 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Medemer Grand Strategy (2025–2050) — 3D Hospital Conversion Architecture</title>
+  <!-- Tailwind CSS for clean, responsive glassmorphic UI -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <!-- Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <style>
+    :root {
+      --bg-midnight: #060d1a;
+      --emerald: #10b981;
+      --gold: #f59e0b;
+      --crimson: #ef4444;
+      --cyan: #06b6d4;
+      --glass-bg: rgba(10, 20, 38, 0.72);
+      --glass-border: rgba(255, 255, 255, 0.11);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-midnight);
+      color: #f1f5f9;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    .font-mono-code {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Fullscreen 3D Canvas */
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      background: radial-gradient(circle at 50% 45%, #0e1e38 0%, #060d1a 70%, #030711 100%);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+
+    /* Glassmorphism Utilities */
+    .glass-panel {
+      background: var(--glass-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .glass-card {
+      background: rgba(15, 29, 54, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .glass-card:hover {
+      background: rgba(23, 43, 78, 0.75);
+      border-color: rgba(255, 255, 255, 0.2);
+      transform: translateY(-1px);
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(6, 13, 26, 0.4);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.28);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.5);
+    }
+
+    /* Subtle Ethiopian Flag Accent Bar */
+    .ethiopian-ribbon {
+      background: linear-gradient(90deg, #10b981 0%, #f59e0b 50%, #ef4444 100%);
+    }
+
+    /* Pulse indicator */
+    @keyframes pulseGlow {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(1.25); }
+    }
+    .pulse-dot {
+      animation: pulseGlow 2.2s infinite ease-in-out;
+    }
+
+    /* Floating 3D Labels projected to screen */
+    .scene-label {
+      position: absolute;
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+      transition: opacity 0.2s ease, transform 0.15s ease;
+      z-index: 5;
+      white-space: nowrap;
+    }
+
+    /* Print styling for Full Matrix Table */
+    @media print {
+      body {
+        overflow: visible !important;
+        background: #ffffff !important;
+        color: #0f172a !important;
+      }
+      #canvas-container, #hud-header, #left-dock, #right-inspector, #bottom-controls, #labels-layer {
+        display: none !important;
+      }
+      #matrix-modal {
+        position: static !important;
+        display: block !important;
+        background: #ffffff !important;
+        padding: 0 !important;
+      }
+      #matrix-modal-content {
+        box-shadow: none !important;
+        border: none !important;
+        background: #ffffff !important;
+        color: #0f172a !important;
+        max-height: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="select-none">
+
+  <!-- 3D WebGL Scene Container -->
+  <div id="canvas-container"></div>
+
+  <!-- 3D Projected Floating Labels -->
+  <div id="labels-layer" class="fixed inset-0 pointer-events-none z-10 overflow-hidden"></div>
+
+  <!-- Top Header HUD -->
+  <header id="hud-header" class="fixed top-3 left-3 right-3 z-30 glass-panel rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3 min-w-0">
+      <div class="relative flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500/20 via-amber-500/20 to-cyan-500/20 border border-emerald-400/30 shrink-0">
+        <svg class="w-5 h-5 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 2L2 7l10 5 10-5-10-5z" />
+          <path d="M2 17l10 5 10-5" />
+          <path d="M2 12l10 5 10-5" />
+        </svg>
+        <span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 pulse-dot"></span>
+      </div>
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <h1 class="text-sm sm:text-base font-bold tracking-tight text-white truncate">
+            Medemer Grand Strategy <span class="text-amber-400">(2025–2050)</span>
+          </h1>
+          <span class="hidden md:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono-code uppercase tracking-wider bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+            Conversion Engine Active
+          </span>
+        </div>
+        <p class="text-[11px] sm:text-xs text-slate-400 truncate">
+          3D Conversion Architecture in Routine Hospital Operations • <span class="text-cyan-300 font-medium">Kisutnet</span> Clinical Integration
+        </p>
+      </div>
+    </div>
+
+    <!-- Header Controls -->
+    <div class="flex items-center gap-2">
+      <!-- Mobile Drawer Toggles -->
+      <button id="toggle-left-btn" class="lg:hidden px-3 py-1.5 rounded-xl glass-card text-xs font-medium text-slate-200 flex items-center gap-1.5" title="Toggle Layers & Search">
+        <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h7"/></svg>
+        <span>Layers</span>
+      </button>
+      <button id="toggle-right-btn" class="lg:hidden px-3 py-1.5 rounded-xl glass-card text-xs font-medium text-slate-200 flex items-center gap-1.5" title="Toggle Inspector">
+        <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <span>Inspector</span>
+      </button>
+
+      <!-- View Mode Toggle -->
+      <div class="flex items-center bg-slate-950/70 p-1 rounded-xl border border-white/10">
+        <button id="view-3d-btn" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 transition">
+          3D Core
+        </button>
+        <button id="view-matrix-btn" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+          <span>Matrix Table</span>
+        </button>
+      </div>
+    </div>
+    <!-- Subtle Ethiopian Ribbon Bottom Accent -->
+    <div class="absolute bottom-0 left-6 right-6 h-[2px] ethiopian-ribbon opacity-60 rounded-full"></div>
+  </header>
+
+  <!-- Left Floating Navigation & Filter Dock -->
+  <aside id="left-dock" class="fixed top-20 bottom-16 left-3 z-20 w-80 max-w-[calc(100vw-1.5rem)] glass-panel rounded-2xl p-3.5 flex flex-col gap-3 transition-transform duration-300 -translate-x-[110%] lg:translate-x-0">
+    <!-- Search Bar -->
+    <div class="relative">
+      <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+      </svg>
+      <input
+        id="search-input"
+        type="text"
+        placeholder="Filter models, vectors, hospital tasks..."
+        class="w-full bg-slate-950/75 border border-white/10 focus:border-cyan-400/60 rounded-xl pl-9 pr-8 py-2 text-xs text-white placeholder-slate-400 outline-none transition"
+      />
+      <button id="clear-search-btn" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs">✕</button>
+    </div>
+
+    <!-- Layer Filter Pills -->
+    <div>
+      <div class="flex items-center justify-between mb-1.5">
+        <span class="text-[10px] font-mono-code uppercase tracking-wider text-slate-400">Conversion Architecture Layers</span>
+        <span id="match-count" class="text-[10px] font-mono-code text-cyan-400">45 Elements</span>
+      </div>
+      <div class="grid grid-cols-2 gap-1.5" id="layer-filters">
+        <button data-layer="all" class="layer-filter-btn col-span-2 px-2.5 py-2 rounded-xl text-xs font-semibold bg-white/10 text-white border border-white/20 flex items-center justify-between transition">
+          <span>All 4 Architecture Layers</span>
+          <span class="text-[10px] font-mono-code px-1.5 py-0.5 rounded bg-white/10">15+9+12+9</span>
+        </button>
+        <button data-layer="models" class="layer-filter-btn px-2.5 py-2 rounded-xl text-xs font-medium glass-card text-emerald-300 flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+          <span class="truncate">Grand Models</span>
+        </button>
+        <button data-layer="interdependencies" class="layer-filter-btn px-2.5 py-2 rounded-xl text-xs font-medium glass-card text-amber-300 flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
+          <span class="truncate">Interdepend.</span>
+        </button>
+        <button data-layer="vectors" class="layer-filter-btn px-2.5 py-2 rounded-xl text-xs font-medium glass-card text-cyan-300 flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-cyan-400 shrink-0"></span>
+          <span class="truncate">Power Vectors</span>
+        </button>
+        <button data-layer="disciplines" class="layer-filter-btn px-2.5 py-2 rounded-xl text-xs font-medium glass-card text-rose-300 flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-rose-400 shrink-0"></span>
+          <span class="truncate">Disciplines</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Hospital Department Hub Selector -->
+    <div>
+      <div class="flex items-center justify-between mb-1.5">
+        <span class="text-[10px] font-mono-code uppercase tracking-wider text-slate-400">3D Hospital Department Hub</span>
+        <button id="clear-dept-btn" class="text-[10px] text-cyan-400 hover:underline hidden">All Depts</button>
+      </div>
+      <div class="flex flex-wrap gap-1.5" id="dept-pills">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+
+    <!-- Filtered Interactive Elements List -->
+    <div class="flex-1 min-h-0 flex flex-col">
+      <span class="text-[10px] font-mono-code uppercase tracking-wider text-slate-400 mb-1.5">Active Nodes & Workflows</span>
+      <div id="elements-list" class="flex-1 overflow-y-auto pr-1 space-y-1.5 select-text">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+  </aside>
+
+  <!-- Right Floating Smart Inspector Drawer -->
+  <aside id="right-inspector" class="fixed top-20 bottom-16 right-3 z-20 w-96 max-w-[calc(100vw-1.5rem)] glass-panel rounded-2xl p-4 flex flex-col gap-3 transition-transform duration-300 translate-x-[110%] lg:translate-x-0">
+    <!-- Inspector Header -->
+    <div class="flex items-start justify-between gap-2 pb-2.5 border-b border-white/10">
+      <div>
+        <div class="flex items-center gap-2 mb-1">
+          <span id="inspector-badge" class="px-2 py-0.5 rounded-md text-[10px] font-mono-code uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+            Layer 1 • Grand Models
+          </span>
+          <span id="inspector-code" class="text-xs font-mono-code text-slate-400">M1–M15</span>
+        </div>
+        <h2 id="inspector-title" class="text-base font-bold text-white leading-snug">
+          Fifteen Grand Models (M1–M15)
+        </h2>
+      </div>
+      <button id="close-right-btn" class="lg:hidden p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white">✕</button>
+    </div>
+
+    <!-- Inspector Scrollable Content -->
+    <div id="inspector-body" class="flex-1 overflow-y-auto pr-1 space-y-3.5 select-text">
+      <!-- Populated dynamically -->
+    </div>
+
+    <!-- Inspector Footer Action -->
+    <div class="pt-2.5 border-t border-white/10 flex items-center justify-between gap-2">
+      <button id="pulse-connections-btn" class="flex-1 py-2 px-3 rounded-xl bg-gradient-to-r from-emerald-600/80 to-cyan-600/80 hover:from-emerald-500 hover:to-cyan-500 text-white text-xs font-semibold shadow-lg shadow-emerald-950/50 transition flex items-center justify-center gap-1.5">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+        <span>Pulse 3D Pathways</span>
+      </button>
+      <button id="open-matrix-from-inspector" class="py-2 px-3 rounded-xl glass-card text-xs font-medium text-slate-200 hover:text-white">
+        Full Table
+      </button>
+    </div>
+  </aside>
+
+  <!-- Bottom 3D Camera & Simulation Controls -->
+  <div id="bottom-controls" class="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-2 sm:gap-3">
+    <button id="toggle-rotate-btn" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs font-medium flex items-center gap-1.5 transition" title="Toggle Auto-Rotation">
+      <span id="rotate-indicator" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+      <span class="hidden sm:inline">Auto-Orbit</span>
+    </button>
+    <div class="h-4 w-[1px] bg-white/10"></div>
+    <button id="reset-camera-btn" class="px-2.5 py-1 rounded-lg hover:bg-white/10 text-slate-300 hover:text-white text-xs font-medium flex items-center gap-1 transition" title="Reset Camera View">
+      <svg class="w-3.5 h-3.5 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+      <span>Reset View</span>
+    </button>
+    <div class="h-4 w-[1px] bg-white/10"></div>
+    <button id="toggle-labels-btn" class="px-2.5 py-1 rounded-lg bg-white/10 text-white text-xs font-medium flex items-center gap-1 transition" title="Toggle 3D Labels">
+      <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
+      <span class="hidden sm:inline">Labels: ON</span>
+    </button>
+    <div class="hidden md:flex items-center gap-1.5 pl-2 border-l border-white/10 text-[11px] text-slate-400">
+      <span>Drag to rotate • Scroll to zoom • Click any 3D node</span>
+    </div>
+  </div>
+
+  <!-- Full Structured Matrix Table Modal -->
+  <div id="matrix-modal" class="fixed inset-0 z-50 hidden bg-slate-950/85 backdrop-blur-xl p-3 sm:p-6 overflow-y-auto">
+    <div id="matrix-modal-content" class="max-w-7xl mx-auto glass-panel rounded-2xl overflow-hidden border border-white/15 shadow-2xl">
+      <!-- Modal Header -->
+      <div class="p-4 sm:p-6 border-b border-white/10 flex flex-wrap items-center justify-between gap-4 bg-slate-900/60">
+        <div>
+          <div class="flex items-center gap-2 mb-1">
+            <span class="px-2 py-0.5 rounded text-[10px] font-mono-code uppercase bg-amber-500/20 text-amber-300 border border-amber-500/30">Part II • Conversion Architecture</span>
+            <span class="text-xs text-slate-400">Ethiopia Medemer Grand Strategy (2025–2050)</span>
+          </div>
+          <h2 class="text-lg sm:text-2xl font-bold text-white">Routine Hospital Operations — Complete Conversion Matrix</h2>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="copy-matrix-btn" class="px-3.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 text-xs font-semibold flex items-center gap-1.5 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/></svg>
+            <span id="copy-matrix-text">Copy Table</span>
+          </button>
+          <button id="print-matrix-btn" class="px-3.5 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/30 text-xs font-semibold flex items-center gap-1.5 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+            <span>Print / PDF</span>
+          </button>
+          <button id="close-matrix-btn" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition">
+            Back to 3D
+          </button>
+        </div>
+      </div>
+
+      <!-- Matrix Table Body -->
+      <div class="overflow-x-auto select-text">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-950/80 border-b border-white/15 text-[11px] font-mono-code uppercase tracking-wider text-slate-300">
+              <th class="p-4 w-1/5">Conversion Layer</th>
+              <th class="p-4 w-1/3">Core Elements & Taxonomy</th>
+              <th class="p-4 w-1/2">Application in Routine Hospital Activities</th>
+            </tr>
+          </thead>
+          <tbody id="matrix-table-body" class="divide-y divide-white/10 text-xs sm:text-sm text-slate-200 align-top">
+            <!-- Populated dynamically -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast-msg" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-300 px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-semibold text-xs shadow-xl">
+    Copied to clipboard!
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * DATA ARCHITECTURE: MEDEMER GRAND STRATEGY (2025–2050) IN HOSPITAL OPERATIONS
+     * ============================================================================
+     */
+    const HOSPITAL_DEPARTMENTS = [
+      { id: 'triage', name: 'Emergency & Triage', short: 'ED & Triage', color: '#ef4444', pos: [0, 3.6, 0], desc: 'First-contact stabilization, unbiased patient sorting, isolation readiness, and emergency surge protocols.' },
+      { id: 'surgery', name: 'Surgical Suite & OR', short: 'Surgical OR', color: '#f59e0b', pos: [3.4, 1.1, 1.2], desc: 'Sterile operating theaters, scheduled surgical rosters, clean water/oxygen continuity, and specialist rotations.' },
+      { id: 'diagnostics', name: 'Diagnostics & Lab', short: 'Lab & Imaging', color: '#06b6d4', pos: [2.1, -2.9, -1.8], desc: 'Digital diagnostic imaging, lab turnaround optimization, Fayda health ID interoperability, and outsourced specialty tests.' },
+      { id: 'pharmacy', name: 'Pharmacy & Supply', short: 'Pharmacy', color: '#10b981', pos: [-2.1, -2.9, 1.8], desc: 'Controlled drug security, anti-pilferage inventory audits, automated reorder alerts, and revenue reinvestment.' },
+      { id: 'wards', name: 'Wards & Maternal Care', short: 'Inpatient Wards', color: '#a855f7', pos: [-3.4, 1.1, -1.2], desc: 'Maternal/child priority care, shift handovers, family bedside education, multilingual care, and rural referral equity.' }
+    ];
+
+    const CONVERSION_LAYERS = {
+      models: {
+        id: 'models',
+        name: 'Grand Models (M1–M15)',
+        shortName: '15 Grand Models',
+        code: 'M1–M15',
+        color: '#10b981',
+        ringRadius: 6.2,
+        ringY: 1.5,
+        subtitle: 'Permanent organizing logics for state & institutional functions across Foundation, Formation, and Flourishing tiers.',
+        taxonomy: [
+          { group: 'Foundation (M1–M5)', items: 'Grammar, The Frame, Ecology, Meaning, Sovereignty' },
+          { group: 'Formation (M6–M10)', items: 'Reconciliation, Cultivation, Continuity, Citizenship, Execution' },
+          { group: 'Flourishing (M11–M15)', items: 'Federal Cohesion, Governance, Enterprise, Stewardship, Resilience' },
+          { group: 'Stabilizing Core (Gold)', items: 'M1 Grammar, M2 The Frame, M6 Reconciliation, M10 Execution, M15 Resilience' }
+        ],
+        items: [
+          {
+            id: 'm1-m2',
+            code: 'M1 & M2',
+            title: 'Grammar & The Frame',
+            layer: 'models',
+            tier: 'Foundation • Stabilizing Core',
+            depts: ['triage', 'wards', 'diagnostics'],
+            summary: 'Standardizing clinical SOPs, triage protocols, and tiered referral pathways (primary clinic to tertiary hospital).',
+            detail: 'Creates a shared institutional language (Grammar) and multi-level structural architecture (Infra, Intra, Supra, Ultra) so every nurse, physician, and triage officer executes identical clinical pathways from rural health posts up to specialized tertiary wards.'
+          },
+          {
+            id: 'm3',
+            code: 'M3',
+            title: 'Ecology',
+            layer: 'models',
+            tier: 'Foundation',
+            depts: ['surgery', 'wards', 'triage'],
+            summary: 'Managing biomedical waste disposal, autoclave sterilization, and ward infection control.',
+            detail: 'Treats the hospital ecosystem as a living foundation—segregating hazardous medical waste, enforcing central sterile supply department (CSSD) autoclave cycles, and preventing hospital-acquired infections.'
+          },
+          {
+            id: 'm6',
+            code: 'M6',
+            title: 'Reconciliation',
+            layer: 'models',
+            tier: 'Formation • Stabilizing Core',
+            depts: ['triage', 'wards'],
+            summary: 'Operating patient complaint desks and mediating staff-patient grievances.',
+            detail: 'Institutionalizes Shimgelina-inspired mediation inside hospital administration—resolving misunderstandings between families and care teams rapidly to preserve community trust.'
+          },
+          {
+            id: 'm8-m14',
+            code: 'M8 & M14',
+            title: 'Continuity & Stewardship',
+            layer: 'models',
+            tier: 'Formation & Flourishing',
+            depts: ['wards', 'surgery', 'pharmacy'],
+            summary: 'Running morning shift handovers, morbidity/mortality reviews, and preventive maintenance of medical equipment.',
+            detail: 'Prevents "perpetual beginnings" across shift changes and leadership rotations through structured clinical handover checklists, M&M learning reviews, and biomedical engineering upkeep of diagnostic/OR machines.'
+          },
+          {
+            id: 'm10-m12',
+            code: 'M10 & M12',
+            title: 'Execution & Governance',
+            layer: 'models',
+            tier: 'Formation & Flourishing',
+            depts: ['surgery', 'wards', 'diagnostics'],
+            summary: 'Managing daily surgical schedules, ward rounds, and clinical quality audits.',
+            detail: 'Converts clinical policy into disciplined bedside delivery—synchronizing morning multidisciplinary ward rounds, operating room block schedules, and peer-reviewed clinical audits.'
+          },
+          {
+            id: 'm15',
+            code: 'M15',
+            title: 'Resilience',
+            layer: 'models',
+            tier: 'Flourishing • Stabilizing Core',
+            depts: ['triage', 'surgery', 'pharmacy', 'wards', 'diagnostics'],
+            summary: 'Maintaining emergency department surge readiness, backup generators, oxygen reserves, and isolation protocols.',
+            detail: 'Acts as the protective shell surrounding the entire hospital—ensuring mass-casualty surge capacity, uninterrupted backup power, central oxygen plant redundancy, and infectious isolation units.'
+          }
+        ]
+      },
+
+      interdependencies: {
+        id: 'interdependencies',
+        name: 'Interdependencies (ID1–ID9)',
+        shortName: '9 Interdependencies',
+        code: 'ID1–ID9',
+        color: '#f59e0b',
+        ringRadius: 5.2,
+        ringY: 0.5,
+        subtitle: 'Integration rules binding institutional models together so clinical and administrative reforms do not fail in silos.',
+        taxonomy: [
+          { group: 'Mutual Co-Evolution (3)', items: 'Meaning ↔ Governance; Enterprise ↔ Continuity; Reconciliation ↔ Stewardship' },
+          { group: 'Directional Links (5)', items: 'Reconciliation → Meaning; Citizenship → Execution; Ecology → Execution (+2 structural links)' },
+          { group: 'System-Wide Condition (1)', items: 'Resilience → All Models (Protective operational envelope)' }
+        ],
+        items: [
+          {
+            id: 'id-eco-exec',
+            code: 'ID • Directional',
+            title: 'Ecology → Execution',
+            layer: 'interdependencies',
+            tier: 'Directional Dependency',
+            depts: ['surgery', 'triage'],
+            summary: 'Enforcing strict hygiene and sterilization protocols before surgical teams can execute daily operating room schedules.',
+            detail: 'Surgical execution is strictly gated by ecological readiness: no operating room theater opens until sterilization verification, air filtration, and waste clearance are signed off.'
+          },
+          {
+            id: 'id-cit-exec',
+            code: 'ID • Directional',
+            title: 'Citizenship → Execution',
+            layer: 'interdependencies',
+            tier: 'Directional Dependency',
+            depts: ['wards', 'surgery', 'triage'],
+            summary: 'Requiring informed patient consent and active patient participation for treatment adherence and discharge plans.',
+            detail: 'Transforms patients from passive recipients into active co-owners of recovery—linking clear informed consent, medication literacy, and structured discharge counseling directly to clinical outcomes.'
+          },
+          {
+            id: 'id-ent-cont',
+            code: 'ID • Co-Evolution',
+            title: 'Enterprise ↔ Continuity',
+            layer: 'interdependencies',
+            tier: 'Mutual Co-Evolution',
+            depts: ['pharmacy', 'diagnostics', 'surgery'],
+            summary: 'Reinvesting hospital service fees and pharmacy revenues directly into uninterrupted medical supply chains and equipment upkeep.',
+            detail: 'Embodies Weret and Makabet: transparent cost-recovery and pharmacy revolving funds directly finance reagent restocking, spare parts, and continuous service availability.'
+          },
+          {
+            id: 'id-rec-stew',
+            code: 'ID • Co-Evolution',
+            title: 'Reconciliation ↔ Stewardship',
+            layer: 'interdependencies',
+            tier: 'Mutual Co-Evolution',
+            depts: ['wards', 'triage', 'pharmacy'],
+            summary: 'Incorporating feedback from patient grievance resolution into safer clinical practices and asset care.',
+            detail: 'Grievance logs are not filed away—they feed directly into stewardship protocols, triggering staff retraining, facility repairs, and safer bedside workflows.'
+          },
+          {
+            id: 'id-res-all',
+            code: 'ID • System-Wide',
+            title: 'Resilience → All Models',
+            layer: 'interdependencies',
+            tier: 'System-Wide Condition',
+            depts: ['triage', 'surgery', 'diagnostics', 'pharmacy', 'wards'],
+            summary: 'Ensuring emergency backup systems (oxygen, electricity, blood bank) support every ward, lab, and operating theater simultaneously.',
+            detail: 'A single utility failure collapses every clinical model; therefore, uninterruptible power, medical gas manifolds, and blood bank reserves underpin all hospital departments concurrently.'
+          }
+        ]
+      },
+
+      vectors: {
+        id: 'vectors',
+        name: 'Power Vectors (PV1–PV12)',
+        shortName: '12 Power Vectors',
+        code: 'PV1–PV12',
+        color: '#06b6d4',
+        ringRadius: 5.2,
+        ringY: -0.5,
+        subtitle: 'Persistent operational forces that leadership must actively govern to prevent capture or institutional dysfunction.',
+        taxonomy: [
+          { group: 'Authority & Cohesion', items: 'PV1 Legitimacy, PV2 Security, PV3 Spirit' },
+          { group: 'Strategic Position', items: 'PV4 Strategic Alignment, PV5 National Influence, PV6 Water & Maritime' },
+          { group: 'Productive & Cognitive', items: 'PV7 Productivity, PV8 Human Capability, PV9 AI & Digital Intelligence' },
+          { group: 'Continuity & Reach', items: 'PV10 Urbanity, PV11 Culture & Art, PV12 Diaspora' }
+        ],
+        items: [
+          {
+            id: 'pv1-pv2',
+            code: 'PV1 & PV2',
+            title: 'Legitimacy & Security',
+            layer: 'vectors',
+            tier: 'Authority & Cohesion',
+            depts: ['triage', 'pharmacy'],
+            summary: 'Enforcing unbiased triage (preventing queue-jumping) and securing hospital premises and controlled pharmaceuticals.',
+            detail: 'Protects institutional trust by ensuring clinical severity—not status or informal influence—determines triage priority, while safeguarding narcotics, cold-chain vaccines, and staff safety.'
+          },
+          {
+            id: 'pv6',
+            code: 'PV6',
+            title: 'Water & Maritime',
+            layer: 'vectors',
+            tier: 'Strategic Position',
+            depts: ['surgery', 'diagnostics', 'wards'],
+            summary: 'Guaranteeing uninterrupted clean water supply for operating theaters, dialysis units, and sanitation.',
+            detail: 'Governs dedicated borehole/reservoir water treatment and reverse-osmosis filtration essential for hemodialysis, surgical scrubbing, laboratory analyzers, and hygiene.'
+          },
+          {
+            id: 'pv7',
+            code: 'PV7',
+            title: 'Productivity',
+            layer: 'vectors',
+            tier: 'Productive & Cognitive',
+            depts: ['diagnostics', 'wards', 'triage'],
+            summary: 'Tracking bed turnover rates, laboratory turnaround times, and outpatient consultation throughput.',
+            detail: 'Eliminates bottlenecks across patient flow—monitoring diagnostic sample turnaround times, average length of stay, and outpatient clinic efficiency.'
+          },
+          {
+            id: 'pv8',
+            code: 'PV8',
+            title: 'Human Capability',
+            layer: 'vectors',
+            tier: 'Productive & Cognitive',
+            depts: ['wards', 'surgery', 'diagnostics'],
+            summary: 'Conducting daily residency training, nursing mentorship, and continuing medical education.',
+            detail: 'Compounds clinical skill across generations through bedside teaching rounds, surgical mentorship, emergency simulation drills, and accredited CME modules.'
+          },
+          {
+            id: 'pv9',
+            code: 'PV9',
+            title: 'AI & Digital Intelligence',
+            layer: 'vectors',
+            tier: 'Productive & Cognitive',
+            depts: ['diagnostics', 'pharmacy', 'triage'],
+            summary: 'Operating Electronic Medical Records (EMR), digital diagnostic imaging, and automated pharmacy inventory alerts.',
+            detail: 'Harnesses PACS radiology systems, structured EMR decision support, and predictive stock-out alerts in the pharmacy to reduce diagnostic delays and medication errors.'
+          },
+          {
+            id: 'pv12',
+            code: 'PV12',
+            title: 'Diaspora',
+            layer: 'vectors',
+            tier: 'Continuity & Reach',
+            depts: ['surgery', 'diagnostics', 'wards'],
+            summary: 'Integrating visiting diaspora specialists into routine surgical rotations and telehealth consultations.',
+            detail: 'Channels the 4M+ Ethiopian diaspora network into structured sub-specialty surgical camps, tumor board tele-consultations, and equipment transfer fellowships.'
+          }
+        ]
+      },
+
+      disciplines: {
+        id: 'disciplines',
+        name: 'Operating Disciplines (D1–D9)',
+        shortName: '9 Disciplines',
+        code: 'D1–D9',
+        color: '#f43f5e',
+        ringRadius: 6.2,
+        ringY: -1.5,
+        subtitle: 'Mandatory leadership checklist applied across every daily operation and service improvement initiative.',
+        taxonomy: [
+          { group: 'D1–D3 • Direction & Metrics', items: 'D1 Generational Sequencing & Coherence, D2 National Anchors, D3 Measurement & Accountability' },
+          { group: 'D4–D6 • Integrity & Data', items: 'D4 Society as Co-Creator, D5 Institutional Integrity, D6 Digital Sovereignty' },
+          { group: 'D7–D9 • Inclusion & Enterprise', items: 'D7 Pluralism & Shared Statehood, D8 Formation Equity, D9 Private Sector Formation' }
+        ],
+        items: [
+          {
+            id: 'd1',
+            code: 'D1',
+            title: 'Generational Sequencing & Coherence',
+            layer: 'disciplines',
+            tier: 'Direction & Metrics',
+            depts: ['wards', 'surgery'],
+            summary: 'Maintaining consistent patient care plans across rotating shift teams and leadership changes.',
+            detail: 'Ensures longitudinal care continuity—every incoming resident, nurse, or department head builds upon documented care plans rather than resetting treatment strategies.'
+          },
+          {
+            id: 'd3',
+            code: 'D3',
+            title: 'Measurement & Accountability',
+            layer: 'disciplines',
+            tier: 'Direction & Metrics',
+            depts: ['triage', 'surgery', 'wards', 'diagnostics'],
+            summary: 'Tracking daily clinical KPIs (mortality rates, wait times, infection rates) rather than mere administrative activity.',
+            detail: 'Applies the Citizen-Result Test at the bedside—auditing real patient outcomes such as door-to-needle time, surgical site infection rates, and maternal survival.'
+          },
+          {
+            id: 'd4',
+            code: 'D4',
+            title: 'Society as Co-Creator',
+            layer: 'disciplines',
+            tier: 'Integrity & Data',
+            depts: ['wards', 'triage'],
+            summary: 'Engaging families in bedside care education, maternal support, and community health follow-ups.',
+            detail: 'Draws on Debo and Idir traditions—empowering family caregivers with hygiene, nutrition, and post-discharge warning-sign training linked to health extension workers.'
+          },
+          {
+            id: 'd5',
+            code: 'D5',
+            title: 'Institutional Integrity',
+            layer: 'disciplines',
+            tier: 'Integrity & Data',
+            depts: ['pharmacy', 'diagnostics'],
+            summary: 'Auditing drug dispensaries and procurement to prevent pilferage and informal payments.',
+            detail: 'Enforces transparent digital prescription tracking, batch reconciliation, and zero-tolerance procurement oversight so essential medicines reach patients without leakage.'
+          },
+          {
+            id: 'd6',
+            code: 'D6',
+            title: 'Digital Sovereignty',
+            layer: 'disciplines',
+            tier: 'Integrity & Data',
+            depts: ['diagnostics', 'triage', 'pharmacy'],
+            summary: 'Protecting local patient health data privacy and ensuring interoperable national health IDs (Fayda).',
+            detail: 'Anchors patient records on sovereign, interoperable national digital rails (Fayda ID) with strict role-based clinical access controls and local data governance.'
+          },
+          {
+            id: 'd7',
+            code: 'D7',
+            title: 'Pluralism & Shared Statehood',
+            layer: 'disciplines',
+            tier: 'Inclusion & Enterprise',
+            depts: ['triage', 'wards'],
+            summary: 'Providing multilingual signage, translation, and culturally respectful care.',
+            detail: 'Honors citizen dignity across Ethiopia’s linguistic and cultural diversity through multilingual hospital wayfinding, medical interpreters, and culturally sensitive care.'
+          },
+          {
+            id: 'd8',
+            code: 'D8',
+            title: 'Formation Equity',
+            layer: 'disciplines',
+            tier: 'Inclusion & Enterprise',
+            depts: ['wards', 'triage', 'pharmacy'],
+            summary: 'Prioritizing maternal/child health wards, rural referral patients, and subsidized care for vulnerable populations.',
+            detail: 'Guarantees equitable access by ring-fencing resources for maternal/neonatal units, fast-tracking rural ambulance referrals, and honoring fee-waiver protections.'
+          },
+          {
+            id: 'd9',
+            code: 'D9',
+            title: 'Private Sector Formation',
+            layer: 'disciplines',
+            tier: 'Inclusion & Enterprise',
+            depts: ['diagnostics', 'pharmacy', 'wards'],
+            summary: 'Outsourcing non-clinical services (catering, laundry, specialized diagnostics) via performance-based contracts.',
+            detail: 'Applies time-bound, KPI-enforced service-level agreements with local enterprises for patient nutrition, medical laundry, and specialized molecular diagnostics.'
+          }
+        ]
+      }
+    };
+
+    // Flatten all items for quick lookup & filtering
+    const ALL_ITEMS = Object.values(CONVERSION_LAYERS).flatMap(layer => layer.items);
+
+    /**
+     * ============================================================================
+     * APPLICATION STATE
+     * ============================================================================
+     */
+    const state = {
+      activeLayer: 'all',
+      activeDept: null,
+      selectedItemId: null,
+      selectedLayerId: 'models',
+      searchQuery: '',
+      autoRotate: true,
+      showLabels: true,
+      pulseEnergy: 0
+    };
+
+    /**
+     * ============================================================================
+     * THREE.JS 3D ARCHITECTURAL ENGINE & HOSPITAL SYSTEM
+     * ============================================================================
+     */
+    let scene, camera, renderer, mainGroup, coreGroup, pathwaysGroup;
+    let raycaster, mouse;
+    let interactiveMeshes = []; // { mesh, type: 'layer'|'node'|'dept', id, layerId, baseScale, targetScale }
+    let pathwayParticles = [];
+    let labelAnchors = []; // { element, object3D, type, layerId, deptId }
+
+    // Camera Orbit State (Custom smooth spherical orbit controller)
+    const orbit = {
+      theta: 0.55,
+      phi: 1.18,
+      radius: 16.5,
+      targetTheta: 0.55,
+      targetPhi: 1.18,
+      targetRadius: 16.5,
+      isDragging: false,
+      prevX: 0,
+      prevY: 0,
+      dragDistance: 0
+    };
+
+    function init3DScene() {
+      const container = document.getElementById('canvas-container');
+      scene = new THREE.Scene();
+      scene.fog = new THREE.FogExp2(0x060d1a, 0.024);
+
+      camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 120);
+      updateCameraPosition();
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      container.appendChild(renderer.domElement);
+
+      raycaster = new THREE.Raycaster();
+      mouse = new THREE.Vector2();
+
+      // Lighting
+      const ambientLight = new THREE.AmbientLight(0x94a3b8, 0.75);
+      scene.add(ambientLight);
+
+      const corePointLight = new THREE.PointLight(0x10b981, 2.2, 25);
+      corePointLight.position.set(0, 0, 0);
+      scene.add(corePointLight);
+
+      const topLight = new THREE.DirectionalLight(0x38bdf8, 1.1);
+      topLight.position.set(10, 18, 12);
+      scene.add(topLight);
+
+      const bottomLight = new THREE.DirectionalLight(0xf59e0b, 0.85);
+      bottomLight.position.set(-10, -14, -8);
+      scene.add(bottomLight);
+
+      // Root Groups
+      mainGroup = new THREE.Group();
+      scene.add(mainGroup);
+
+      coreGroup = new THREE.Group();
+      mainGroup.add(coreGroup);
+
+      pathwaysGroup = new THREE.Group();
+      mainGroup.add(pathwaysGroup);
+
+      buildStarfield();
+      buildCentralHospitalHub();
+      buildConversionArchitectureRings();
+      buildInterdependencyPathways();
+
+      setupSceneEvents();
+    }
+
+    function buildStarfield() {
+      const starGeo = new THREE.BufferGeometry();
+      const starCount = 450;
+      const positions = new Float32Array(starCount * 3);
+      for (let i = 0; i < starCount * 3; i += 3) {
+        const r = 24 + Math.random() * 38;
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos(2 * Math.random() - 1);
+        positions[i] = r * Math.sin(phi) * Math.cos(theta);
+        positions[i + 1] = r * Math.cos(phi);
+        positions[i + 2] = r * Math.sin(phi) * Math.sin(theta);
+      }
+      starGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      const starMat = new THREE.PointsMaterial({
+        color: 0x64748b,
+        size: 0.14,
+        transparent: true,
+        opacity: 0.55
+      });
+      const stars = new THREE.Points(starGeo, starMat);
+      scene.add(stars);
+    }
+
+    function buildCentralHospitalHub() {
+      // Central Kisutnet Core Crystal (Integration Core)
+      const coreGeo = new THREE.OctahedronGeometry(1.15, 1);
+      const coreMat = new THREE.MeshStandardMaterial({
+        color: 0x10b981,
+        emissive: 0x059669,
+        emissiveIntensity: 0.65,
+        roughness: 0.2,
+        metalness: 0.7,
+        wireframe: false
+      });
+      const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+      coreGroup.add(coreMesh);
+
+      // Wireframe cage around core
+      const cageGeo = new THREE.IcosahedronGeometry(1.55, 1);
+      const cageMat = new THREE.MeshBasicMaterial({
+        color: 0xf59e0b,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.28
+      });
+      const cageMesh = new THREE.Mesh(cageGeo, cageMat);
+      coreGroup.add(cageMesh);
+
+      // Vertical Energy Axis
+      const axisGeo = new THREE.CylinderGeometry(0.03, 0.03, 9.2, 12);
+      const axisMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.25
+      });
+      const axisMesh = new THREE.Mesh(axisGeo, axisMat);
+      coreGroup.add(axisMesh);
+
+      // 5 Hospital Department Nodes orbiting inner hub
+      HOSPITAL_DEPARTMENTS.forEach(dept => {
+        const deptGroup = new THREE.Group();
+        deptGroup.position.set(...dept.pos);
+
+        const colorHex = new THREE.Color(dept.color);
+        const geo = new THREE.DodecahedronGeometry(0.46, 0);
+        const mat = new THREE.MeshStandardMaterial({
+          color: colorHex,
+          emissive: colorHex,
+          emissiveIntensity: 0.5,
+          roughness: 0.25,
+          metalness: 0.6
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        deptGroup.add(mesh);
+
+        // Halo ring around department
+        const haloGeo = new THREE.RingGeometry(0.6, 0.68, 32);
+        const haloMat = new THREE.MeshBasicMaterial({
+          color: colorHex,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.5
+        });
+        const halo = new THREE.Mesh(haloGeo, haloMat);
+        halo.lookAt(0, 0, 0);
+        deptGroup.add(halo);
+
+        // Tether line to Kisutnet Core
+        const lineGeo = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(0, 0, 0),
+          new THREE.Vector3(...dept.pos)
+        ]);
+        const lineMat = new THREE.LineBasicMaterial({
+          color: colorHex,
+          transparent: true,
+          opacity: 0.35
+        });
+        coreGroup.add(new THREE.Line(lineGeo, lineMat));
+
+        coreGroup.add(deptGroup);
+
+        interactiveMeshes.push({
+          mesh,
+          group: deptGroup,
+          type: 'dept',
+          id: dept.id,
+          baseScale: 1,
+          targetScale: 1
+        });
+
+        createSceneLabel(dept.short, deptGroup, 'dept', null, dept.id, dept.color);
+      });
+    }
+
+    function buildConversionArchitectureRings() {
+      Object.values(CONVERSION_LAYERS).forEach(layer => {
+        const colorHex = new THREE.Color(layer.color);
+        const ringGroup = new THREE.Group();
+        ringGroup.position.y = layer.ringY;
+
+        // Primary Torus Ring
+        const torusGeo = new THREE.TorusGeometry(layer.ringRadius, 0.055, 16, 96);
+        const torusMat = new THREE.MeshStandardMaterial({
+          color: colorHex,
+          emissive: colorHex,
+          emissiveIntensity: 0.45,
+          roughness: 0.3,
+          metalness: 0.75,
+          transparent: true,
+          opacity: 0.85
+        });
+        const torusMesh = new THREE.Mesh(torusGeo, torusMat);
+        torusMesh.rotation.x = Math.PI / 2;
+        ringGroup.add(torusMesh);
+
+        // Secondary subtle outer guide ring
+        const outerGeo = new THREE.RingGeometry(layer.ringRadius + 0.18, layer.ringRadius + 0.21, 96);
+        const outerMat = new THREE.MeshBasicMaterial({
+          color: colorHex,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.22
+        });
+        const outerRing = new THREE.Mesh(outerGeo, outerMat);
+        outerRing.rotation.x = Math.PI / 2;
+        ringGroup.add(outerRing);
+
+        interactiveMeshes.push({
+          mesh: torusMesh,
+          group: ringGroup,
+          type: 'layer',
+          id: layer.id,
+          layerId: layer.id,
+          baseScale: 1,
+          targetScale: 1
+        });
+
+        // Place individual item nodes evenly along the ring
+        const count = layer.items.length;
+        layer.items.forEach((item, idx) => {
+          const angle = (idx / count) * Math.PI * 2 + (layer.ringY * 0.4);
+          const nx = Math.cos(angle) * layer.ringRadius;
+          const nz = Math.sin(angle) * layer.ringRadius;
+
+          const nodeGroup = new THREE.Group();
+          nodeGroup.position.set(nx, 0, nz);
+
+          const nodeGeo = new THREE.SphereGeometry(0.32, 20, 20);
+          const nodeMat = new THREE.MeshStandardMaterial({
+            color: colorHex,
+            emissive: colorHex,
+            emissiveIntensity: 0.7,
+            roughness: 0.2,
+            metalness: 0.5
+          });
+          const nodeMesh = new THREE.Mesh(nodeGeo, nodeMat);
+          nodeGroup.add(nodeMesh);
+
+          // Glowing outer shell
+          const shellGeo = new THREE.SphereGeometry(0.45, 16, 16);
+          const shellMat = new THREE.MeshBasicMaterial({
+            color: colorHex,
+            transparent: true,
+            opacity: 0.18,
+            wireframe: true
+          });
+          nodeGroup.add(new THREE.Mesh(shellGeo, shellMat));
+
+          ringGroup.add(nodeGroup);
+
+          interactiveMeshes.push({
+            mesh: nodeMesh,
+            group: nodeGroup,
+            type: 'node',
+            id: item.id,
+            layerId: layer.id,
+            depts: item.depts,
+            baseScale: 1,
+            targetScale: 1
+          });
+
+          createSceneLabel(`${item.code}: ${item.title}`, nodeGroup, 'node', layer.id, null, layer.color, item.id);
+        });
+
+        mainGroup.add(ringGroup);
+      });
+    }
+
+    function buildInterdependencyPathways() {
+      // Connect every Conversion Layer node to its governed Hospital Departments with curved energy arcs
+      const nodeEntries = interactiveMeshes.filter(m => m.type === 'node');
+      const deptMap = {};
+      interactiveMeshes.filter(m => m.type === 'dept').forEach(d => {
+        deptMap[d.id] = d;
+      });
+
+      nodeEntries.forEach(nodeEntry => {
+        const layerObj = CONVERSION_LAYERS[nodeEntry.layerId];
+        const colorHex = new THREE.Color(layerObj.color);
+
+        // Compute world-relative position in mainGroup
+        const startPos = new THREE.Vector3(
+          nodeEntry.group.position.x,
+          nodeEntry.group.parent.position.y,
+          nodeEntry.group.position.z
+        );
+
+        nodeEntry.depts.forEach(deptId => {
+          const deptEntry = deptMap[deptId];
+          if (!deptEntry) return;
+
+          const endPos = deptEntry.group.position.clone();
+          const midPos = startPos.clone().lerp(endPos, 0.5);
+          midPos.y += (startPos.y >= 0 ? 0.85 : -0.85);
+
+          const curve = new THREE.QuadraticBezierCurve3(startPos, midPos, endPos);
+          const points = curve.getPoints(28);
+          const curveGeo = new THREE.BufferGeometry().setFromPoints(points);
+          const curveMat = new THREE.LineBasicMaterial({
+            color: colorHex,
+            transparent: true,
+            opacity: 0.16
+          });
+          const line = new THREE.Line(curveGeo, curveMat);
+          pathwaysGroup.add(line);
+
+          // Traveling energy pulse particle along the curve
+          const pGeo = new THREE.SphereGeometry(0.08, 8, 8);
+          const pMat = new THREE.MeshBasicMaterial({
+            color: colorHex,
+            transparent: true,
+            opacity: 0.85
+          });
+          const pMesh = new THREE.Mesh(pGeo, pMat);
+          pathwaysGroup.add(pMesh);
+
+          pathwayParticles.push({
+            mesh: pMesh,
+            line,
+            curve,
+            t: Math.random(),
+            speed: 0.0025 + Math.random() * 0.0025,
+            nodeId: nodeEntry.id,
+            layerId: nodeEntry.layerId,
+            deptId
+          });
+        });
+      });
+    }
+
+    function createSceneLabel(text, object3D, type, layerId, deptId, color, itemId = null) {
+      const container = document.getElementById('labels-layer');
+      const el = document.createElement('div');
+      el.className = 'scene-label px-2 py-0.5 rounded-md text-[10px] font-medium backdrop-blur-md border shadow-md';
+      el.style.backgroundColor = 'rgba(6, 13, 26, 0.78)';
+      el.style.borderColor = `${color}55`;
+      el.style.color = type === 'dept' ? '#ffffff' : '#e2e8f0';
+      el.innerHTML = `<span style="color:${color}; margin-right:4px;">●</span>${text}`;
+      container.appendChild(el);
+
+      labelAnchors.push({
+        element: el,
+        object3D,
+        type,
+        layerId,
+        deptId,
+        itemId
+      });
+    }
+
+    function updateCameraPosition() {
+      const x = orbit.radius * Math.sin(orbit.phi) * Math.sin(orbit.theta);
+      const y = orbit.radius * Math.cos(orbit.phi);
+      const z = orbit.radius * Math.sin(orbit.phi) * Math.cos(orbit.theta);
+      camera.position.set(x, y, z);
+      camera.lookAt(0, 0, 0);
+    }
+
+    function setupSceneEvents() {
+      const dom = renderer.domElement;
+
+      // Mouse Drag & Click
+      dom.addEventListener('mousedown', e => {
+        orbit.isDragging = true;
+        orbit.prevX = e.clientX;
+        orbit.prevY = e.clientY;
+        orbit.dragDistance = 0;
+      });
+
+      window.addEventListener('mousemove', e => {
+        if (orbit.isDragging) {
+          const dx = e.clientX - orbit.prevX;
+          const dy = e.clientY - orbit.prevY;
+          orbit.dragDistance += Math.hypot(dx, dy);
+          orbit.targetTheta -= dx * 0.0065;
+          orbit.targetPhi = Math.max(0.28, Math.min(Math.PI - 0.28, orbit.targetPhi - dy * 0.0065));
+          orbit.prevX = e.clientX;
+          orbit.prevY = e.clientY;
+        }
+        updateHoverCursor(e.clientX, e.clientY);
+      });
+
+      window.addEventListener('mouseup', e => {
+        if (orbit.isDragging && orbit.dragDistance < 6) {
+          handleCanvasClick(e.clientX, e.clientY);
+        }
+        orbit.isDragging = false;
+      });
+
+      // Wheel Zoom
+      dom.addEventListener('wheel', e => {
+        e.preventDefault();
+        orbit.targetRadius = Math.max(8.5, Math.min(26, orbit.targetRadius + e.deltaY * 0.012));
+      }, { passive: false });
+
+      // Touch Support (Single-finger orbit + tap + pinch zoom)
+      let initialPinchDist = null;
+      dom.addEventListener('touchstart', e => {
+        if (e.touches.length === 1) {
+          orbit.isDragging = true;
+          orbit.prevX = e.touches[0].clientX;
+          orbit.prevY = e.touches[0].clientY;
+          orbit.dragDistance = 0;
+        } else if (e.touches.length === 2) {
+          orbit.isDragging = false;
+          initialPinchDist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+        }
+      }, { passive: true });
+
+      dom.addEventListener('touchmove', e => {
+        if (e.touches.length === 1 && orbit.isDragging) {
+          const dx = e.touches[0].clientX - orbit.prevX;
+          const dy = e.touches[0].clientY - orbit.prevY;
+          orbit.dragDistance += Math.hypot(dx, dy);
+          orbit.targetTheta -= dx * 0.0075;
+          orbit.targetPhi = Math.max(0.28, Math.min(Math.PI - 0.28, orbit.targetPhi - dy * 0.0075));
+          orbit.prevX = e.touches[0].clientX;
+          orbit.prevY = e.touches[0].clientY;
+        } else if (e.touches.length === 2 && initialPinchDist) {
+          const dist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          const delta = initialPinchDist - dist;
+          orbit.targetRadius = Math.max(8.5, Math.min(26, orbit.targetRadius + delta * 0.03));
+          initialPinchDist = dist;
+        }
+      }, { passive: true });
+
+      dom.addEventListener('touchend', e => {
+        if (orbit.isDragging && orbit.dragDistance < 10 && e.changedTouches.length === 1) {
+          handleCanvasClick(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+        }
+        orbit.isDragging = false;
+        initialPinchDist = null;
+      });
+
+      // Responsive Resize
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+    }
+
+    function getIntersectedObject(clientX, clientY) {
+      mouse.x = (clientX / window.innerWidth) * 2 - 1;
+      mouse.y = -(clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(mouse, camera);
+
+      const meshes = interactiveMeshes.map(item => item.mesh);
+      const hits = raycaster.intersectObjects(meshes, false);
+      if (hits.length > 0) {
+        return interactiveMeshes.find(item => item.mesh === hits[0].object) || null;
+      }
+      return null;
+    }
+
+    function updateHoverCursor(clientX, clientY) {
+      const hit = getIntersectedObject(clientX, clientY);
+      renderer.domElement.style.cursor = hit ? 'pointer' : (orbit.isDragging ? 'grabbing' : 'grab');
+    }
+
+    function handleCanvasClick(clientX, clientY) {
+      const hit = getIntersectedObject(clientX, clientY);
+      if (!hit) return;
+
+      if (hit.type === 'node') {
+        selectItem(hit.id);
+        openRightDrawerMobile();
+      } else if (hit.type === 'layer') {
+        selectLayer(hit.id);
+        openRightDrawerMobile();
+      } else if (hit.type === 'dept') {
+        toggleDepartment(hit.id);
+        openRightDrawerMobile();
+      }
+    }
+
+    /**
+     * ============================================================================
+     * ANIMATION LOOP & 3D VISUAL HIGHLIGHTING
+     * ============================================================================
+     */
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const elapsed = clock.getElapsedTime();
+
+      // Smooth camera interpolation
+      if (state.autoRotate && !orbit.isDragging) {
+        orbit.targetTheta += 0.0022;
+      }
+      orbit.theta += (orbit.targetTheta - orbit.theta) * 0.08;
+      orbit.phi += (orbit.targetPhi - orbit.phi) * 0.08;
+      orbit.radius += (orbit.targetRadius - orbit.radius) * 0.08;
+      updateCameraPosition();
+
+      // Gentle core crystal animation
+      if (coreGroup && coreGroup.children.length >= 2) {
+        coreGroup.children[0].rotation.y = elapsed * 0.45;
+        coreGroup.children[0].rotation.x = Math.sin(elapsed * 0.3) * 0.2;
+        coreGroup.children[1].rotation.y = -elapsed * 0.25;
+      }
+
+      // Decay energy pulse
+      if (state.pulseEnergy > 0) {
+        state.pulseEnergy = Math.max(0, state.pulseEnergy - 0.015);
+      }
+
+      // Update Interactive Meshes Scale & Opacity based on current selection/filter
+      interactiveMeshes.forEach(entry => {
+        let isHighlighted = false;
+        let isDimmed = false;
+
+        if (entry.type === 'node') {
+          const matchesLayer = state.activeLayer === 'all' || state.activeLayer === entry.layerId;
+          const matchesDept = !state.activeDept || entry.depts.includes(state.activeDept);
+          const isSelected = state.selectedItemId === entry.id;
+
+          isHighlighted = isSelected || (state.activeDept && matchesDept && matchesLayer);
+          isDimmed = !matchesLayer || (state.activeDept && !matchesDept);
+        } else if (entry.type === 'layer') {
+          isHighlighted = state.activeLayer === entry.id || (!state.selectedItemId && state.selectedLayerId === entry.id);
+          isDimmed = state.activeLayer !== 'all' && state.activeLayer !== entry.id;
+        } else if (entry.type === 'dept') {
+          isHighlighted = state.activeDept === entry.id;
+          isDimmed = state.activeDept && state.activeDept !== entry.id;
+        }
+
+        const targetScale = isHighlighted ? 1.42 : (isDimmed ? 0.72 : 1.0);
+        entry.group.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), 0.12);
+
+        if (entry.mesh.material) {
+          const targetOpacity = isDimmed ? 0.22 : 0.95;
+          if (entry.mesh.material.transparent) {
+            entry.mesh.material.opacity += (targetOpacity - entry.mesh.material.opacity) * 0.12;
+          }
+          if (entry.mesh.material.emissiveIntensity !== undefined) {
+            const targetEmissive = isHighlighted ? 1.15 : (isDimmed ? 0.15 : 0.55);
+            entry.mesh.material.emissiveIntensity += (targetEmissive - entry.mesh.material.emissiveIntensity) * 0.12;
+          }
+        }
+      });
+
+      // Animate Energy Pathway Particles & Lines
+      const speedMultiplier = 1 + state.pulseEnergy * 4.5;
+      pathwayParticles.forEach(p => {
+        p.t = (p.t + p.speed * speedMultiplier) % 1;
+        const pos = p.curve.getPoint(p.t);
+        p.mesh.position.copy(pos);
+
+        const activeMatch =
+          (state.selectedItemId && p.nodeId === state.selectedItemId) ||
+          (state.activeDept && p.deptId === state.activeDept && (state.activeLayer === 'all' || state.activeLayer === p.layerId)) ||
+          (!state.selectedItemId && !state.activeDept && state.activeLayer !== 'all' && p.layerId === state.activeLayer);
+
+        const dimmed =
+          (state.selectedItemId && p.nodeId !== state.selectedItemId) ||
+          (state.activeDept && p.deptId !== state.activeDept) ||
+          (state.activeLayer !== 'all' && p.layerId !== state.activeLayer);
+
+        p.line.material.opacity = activeMatch ? 0.65 : (dimmed ? 0.04 : 0.15);
+        p.mesh.visible = !dimmed || activeMatch;
+        const pScale = activeMatch ? 1.55 : 0.85;
+        p.mesh.scale.set(pScale, pScale, pScale);
+      });
+
+      // Project 3D Labels onto 2D Screen Space
+      updateProjectedLabels();
+
+      renderer.render(scene, camera);
+    }
+
+    function updateProjectedLabels() {
+      const tempV = new THREE.Vector3();
+      const widthHalf = window.innerWidth / 2;
+      const heightHalf = window.innerHeight / 2;
+
+      labelAnchors.forEach(anchor => {
+        if (!state.showLabels) {
+          anchor.element.style.opacity = '0';
+          return;
+        }
+
+        anchor.object3D.getWorldPosition(tempV);
+        const distToCam = camera.position.distanceTo(tempV);
+        tempV.project(camera);
+
+        // Hide if behind camera
+        if (tempV.z > 1) {
+          anchor.element.style.opacity = '0';
+          return;
+        }
+
+        const x = (tempV.x * widthHalf) + widthHalf;
+        const y = -(tempV.y * heightHalf) + heightHalf - 16;
+
+        anchor.element.style.left = `${x}px`;
+        anchor.element.style.top = `${y}px`;
+
+        // Smart visibility filtering so labels stay clean and legible
+        let visible = true;
+        if (anchor.type === 'node') {
+          const matchesLayer = state.activeLayer === 'all' || state.activeLayer === anchor.layerId;
+          const matchesDept = !state.activeDept || ALL_ITEMS.find(i => i.id === anchor.itemId)?.depts.includes(state.activeDept);
+          const isSelected = state.selectedItemId === anchor.itemId;
+          visible = isSelected || (matchesLayer && matchesDept && (distToCam < 18.5 || state.activeLayer !== 'all' || state.activeDept));
+        } else if (anchor.type === 'dept') {
+          visible = !state.activeDept || state.activeDept === anchor.deptId || distToCam < 20;
+        }
+
+        anchor.element.style.opacity = visible ? '1' : '0';
+      });
+    }
+
+    /**
+     * ============================================================================
+     * UI RENDERING & INTERACTION CONTROLLERS
+     * ============================================================================
+     */
+    function renderDeptPills() {
+      const container = document.getElementById('dept-pills');
+      container.innerHTML = HOSPITAL_DEPARTMENTS.map(dept => {
+        const isActive = state.activeDept === dept.id;
+        return `
+          <button
+            onclick="toggleDepartment('${dept.id}')"
+            class="px-2.5 py-1 rounded-lg text-[11px] font-medium transition flex items-center gap-1.5 border ${
+              isActive
+                ? 'bg-white/15 text-white border-white/40 shadow-sm'
+                : 'bg-slate-950/60 text-slate-300 border-white/10 hover:border-white/25'
+            }"
+          >
+            <span class="w-2 h-2 rounded-full" style="background-color:${dept.color}"></span>
+            <span>${dept.short}</span>
+          </button>
+        `;
+      }).join('');
+
+      document.getElementById('clear-dept-btn').classList.toggle('hidden', !state.activeDept);
+    }
+
+    function getFilteredItems() {
+      const q = state.searchQuery.trim().toLowerCase();
+      return ALL_ITEMS.filter(item => {
+        const layerMatch = state.activeLayer === 'all' || item.layer === state.activeLayer;
+        const deptMatch = !state.activeDept || item.depts.includes(state.activeDept);
+        const searchMatch =
+          !q ||
+          item.code.toLowerCase().includes(q) ||
+          item.title.toLowerCase().includes(q) ||
+          item.summary.toLowerCase().includes(q) ||
+          item.detail.toLowerCase().includes(q) ||
+          item.tier.toLowerCase().includes(q);
+        return layerMatch && deptMatch && searchMatch;
+      });
+    }
+
+    function renderElementsList() {
+      const listEl = document.getElementById('elements-list');
+      const items = getFilteredItems();
+
+      document.getElementById('match-count').textContent = `${items.length} Active`;
+
+      if (items.length === 0) {
+        listEl.innerHTML = `
+          <div class="p-4 rounded-xl bg-slate-950/50 border border-white/10 text-center text-xs text-slate-400">
+            No matching Medemer hospital activities found. Try clearing filters.
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = items.map(item => {
+        const layerObj = CONVERSION_LAYERS[item.layer];
+        const isSelected = state.selectedItemId === item.id;
+        return `
+          <div
+            onclick="selectItem('${item.id}')"
+            class="p-2.5 rounded-xl cursor-pointer transition border ${
+              isSelected
+                ? 'bg-white/15 border-white/35 shadow-md'
+                : 'glass-card border-white/10'
+            }"
+          >
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <span class="text-[10px] font-mono-code font-semibold px-1.5 py-0.5 rounded" style="background-color:${layerObj.color}25; color:${layerObj.color};">
+                ${item.code}
+              </span>
+              <span class="text-[10px] text-slate-400 truncate">${layerObj.shortName}</span>
+            </div>
+            <div class="text-xs font-semibold text-white mb-0.5">${item.title}</div>
+            <p class="text-[11px] text-slate-300 line-clamp-2 leading-relaxed">${item.summary}</p>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderInspector() {
+      const badgeEl = document.getElementById('inspector-badge');
+      const codeEl = document.getElementById('inspector-code');
+      const titleEl = document.getElementById('inspector-title');
+      const bodyEl = document.getElementById('inspector-body');
+
+      // Priority 1: Specific Node Selected
+      if (state.selectedItemId) {
+        const item = ALL_ITEMS.find(i => i.id === state.selectedItemId);
+        const layerObj = CONVERSION_LAYERS[item.layer];
+
+        badgeEl.textContent = layerObj.name;
+        badgeEl.style.backgroundColor = `${layerObj.color}25`;
+        badgeEl.style.color = layerObj.color;
+        badgeEl.style.borderColor = `${layerObj.color}50`;
+        codeEl.textContent = item.code;
+        titleEl.textContent = item.title;
+
+        const deptBadges = item.depts.map(dId => {
+          const d = HOSPITAL_DEPARTMENTS.find(dept => dept.id === dId);
+          return `
+            <button onclick="toggleDepartment('${d.id}')" class="px-2 py-1 rounded-lg text-[11px] font-medium bg-slate-950/70 border border-white/10 hover:border-white/30 flex items-center gap-1.5 text-slate-200">
+              <span class="w-2 h-2 rounded-full" style="background-color:${d.color}"></span>
+              <span>${d.name}</span>
+            </button>
+          `;
+        }).join('');
+
+        bodyEl.innerHTML = `
+          <div class="p-3 rounded-xl bg-slate-950/65 border border-white/10">
+            <div class="text-[10px] font-mono-code uppercase tracking-wider text-slate-400 mb-1">Strategic Tier & Classification</div>
+            <div class="text-xs font-semibold text-white">${item.tier}</div>
+          </div>
+
+          <div>
+            <div class="text-[10px] font-mono-code uppercase tracking-wider text-emerald-400 mb-1.5">Routine Hospital Workflow Application</div>
+            <p class="text-xs sm:text-sm font-medium text-white leading-relaxed mb-2">${item.summary}</p>
+            <p class="text-xs text-slate-300 leading-relaxed bg-white/5 p-3 rounded-xl border border-white/10">${item.detail}</p>
+          </div>
+
+          <div>
+            <div class="text-[10px] font-mono-code uppercase tracking-wider text-cyan-400 mb-1.5">Governed Hospital Departments</div>
+            <div class="flex flex-wrap gap-1.5">${deptBadges}</div>
+          </div>
+
+          <div class="pt-1">
+            <button onclick="selectLayer('${layerObj.id}')" class="text-xs text-slate-400 hover:text-white underline">
+              ← View full ${layerObj.name} taxonomy
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      // Priority 2: Hospital Department Selected
+      if (state.activeDept) {
+        const dept = HOSPITAL_DEPARTMENTS.find(d => d.id === state.activeDept);
+        const deptItems = ALL_ITEMS.filter(i => i.depts.includes(dept.id));
+
+        badgeEl.textContent = '3D Hospital Hub • Department';
+        badgeEl.style.backgroundColor = `${dept.color}25`;
+        badgeEl.style.color = dept.color;
+        badgeEl.style.borderColor = `${dept.color}50`;
+        codeEl.textContent = `${deptItems.length} Active Links`;
+        titleEl.textContent = dept.name;
+
+        bodyEl.innerHTML = `
+          <div class="p-3 rounded-xl bg-slate-950/65 border border-white/10">
+            <div class="text-[10px] font-mono-code uppercase tracking-wider text-slate-400 mb-1">Operational Mandate</div>
+            <p class="text-xs text-slate-200 leading-relaxed">${dept.desc}</p>
+          </div>
+
+          <div>
+            <div class="text-[10px] font-mono-code uppercase tracking-wider text-amber-400 mb-2">Medemer Elements Governing This Unit (${deptItems.length})</div>
+            <div class="space-y-2">
+              ${deptItems.map(item => {
+                const lObj = CONVERSION_LAYERS[item.layer];
+                return `
+                  <div onclick="selectItem('${item.id}')" class="p-2.5 rounded-xl glass-card cursor-pointer">
+                    <div class="flex items-center justify-between mb-1">
+                      <span class="text-[10px] font-mono-code font-bold" style="color:${lObj.color}">${item.code} • ${item.title}</span>
+                    </div>
+                    <p class="text-[11px] text-slate-300 leading-snug">${item.summary}</p>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      // Priority 3: Conversion Layer Overview
+      const layerObj = CONVERSION_LAYERS[state.selectedLayerId] || CONVERSION_LAYERS.models;
+      badgeEl.textContent = 'Conversion Architecture Layer';
+      badgeEl.style.backgroundColor = `${layerObj.color}25`;
+      badgeEl.style.color = layerObj.color;
+      badgeEl.style.borderColor = `${layerObj.color}50`;
+      codeEl.textContent = layerObj.code;
+      titleEl.textContent = layerObj.name;
+
+      bodyEl.innerHTML = `
+        <p class="text-xs text-slate-300 leading-relaxed bg-slate-950/60 p-3 rounded-xl border border-white/10">
+          ${layerObj.subtitle}
+        </p>
+
+        <div>
+          <div class="text-[10px] font-mono-code uppercase tracking-wider text-slate-400 mb-1.5">Core Elements & Taxonomy</div>
+          <div class="space-y-1.5">
+            ${layerObj.taxonomy.map(tax => `
+              <div class="p-2.5 rounded-xl bg-white/5 border border-white/10">
+                <div class="text-[11px] font-bold" style="color:${layerObj.color}">${tax.group}</div>
+                <div class="text-xs text-slate-200 mt-0.5">${tax.items}</div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+
+        <div>
+          <div class="text-[10px] font-mono-code uppercase tracking-wider text-emerald-400 mb-1.5">Routine Hospital Applications (${layerObj.items.length})</div>
+          <div class="space-y-1.5">
+            ${layerObj.items.map(item => `
+              <div onclick="selectItem('${item.id}')" class="p-2.5 rounded-xl glass-card cursor-pointer">
+                <div class="text-xs font-semibold text-white mb-0.5">
+                  <span class="font-mono-code mr-1" style="color:${layerObj.color}">${item.code}:</span>${item.title}
+                </div>
+                <p class="text-[11px] text-slate-300 leading-snug">${item.summary}</p>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderFullMatrixTable() {
+      const tbody = document.getElementById('matrix-table-body');
+      tbody.innerHTML = Object.values(CONVERSION_LAYERS).map(layer => {
+        const taxonomyHtml = layer.taxonomy.map(t => `
+          <div class="mb-2">
+            <span class="font-semibold text-white">• ${t.group}:</span>
+            <span class="text-slate-300">${t.items}</span>
+          </div>
+        `).join('');
+
+        const appsHtml = layer.items.map(item => `
+          <div class="mb-2">
+            <span class="font-semibold" style="color:${layer.color}">• ${item.code} (${item.title}):</span>
+            <span class="text-slate-200">${item.summary}</span>
+          </div>
+        `).join('');
+
+        return `
+          <tr class="hover:bg-white/[0.03] transition">
+            <td class="p-4">
+              <div class="inline-block px-2 py-0.5 rounded text-[10px] font-mono-code font-bold mb-1.5" style="background-color:${layer.color}25; color:${layer.color};">
+                ${layer.code}
+              </div>
+              <div class="font-bold text-white text-sm mb-1">${layer.name}</div>
+              <p class="text-xs text-slate-400 leading-relaxed">${layer.subtitle}</p>
+            </td>
+            <td class="p-4 text-xs leading-relaxed">${taxonomyHtml}</td>
+            <td class="p-4 text-xs leading-relaxed">${appsHtml}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    /**
+     * ============================================================================
+     * STATE ACTIONS & EVENT WIRING
+     * ============================================================================
+     */
+    function selectLayer(layerId) {
+      state.activeLayer = layerId;
+      state.selectedItemId = null;
+      if (layerId !== 'all') {
+        state.selectedLayerId = layerId;
+      }
+
+      // Update Filter Button Styles
+      document.querySelectorAll('.layer-filter-btn').forEach(btn => {
+        const isBtnActive = btn.dataset.layer === layerId;
+        if (isBtnActive) {
+          btn.classList.add('bg-white/15', 'border-white/35', 'text-white');
+        } else {
+          btn.classList.remove('bg-white/15', 'border-white/35', 'text-white');
+        }
+      });
+
+      state.pulseEnergy = 0.8;
+      renderElementsList();
+      renderInspector();
+    }
+
+    function selectItem(itemId) {
+      state.selectedItemId = itemId;
+      const item = ALL_ITEMS.find(i => i.id === itemId);
+      if (item) {
+        state.selectedLayerId = item.layer;
+      }
+      state.pulseEnergy = 1.0;
+      renderElementsList();
+      renderInspector();
+    }
+
+    function toggleDepartment(deptId) {
+      state.activeDept = state.activeDept === deptId ? null : deptId;
+      state.selectedItemId = null;
+      state.pulseEnergy = 0.9;
+      renderDeptPills();
+      renderElementsList();
+      renderInspector();
+    }
+
+    function openRightDrawerMobile() {
+      const rightPanel = document.getElementById('right-inspector');
+      rightPanel.classList.remove('translate-x-[110%]');
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast-msg');
+      toast.textContent = msg;
+      toast.classList.remove('opacity-0');
+      setTimeout(() => toast.classList.add('opacity-0'), 2200);
+    }
+
+    function bindUIEvents() {
+      // Layer filter clicks
+      document.querySelectorAll('.layer-filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => selectLayer(btn.dataset.layer));
+      });
+
+      // Clear department filter
+      document.getElementById('clear-dept-btn').addEventListener('click', () => {
+        state.activeDept = null;
+        state.selectedItemId = null;
+        renderDeptPills();
+        renderElementsList();
+        renderInspector();
+      });
+
+      // Real-time search input
+      const searchInput = document.getElementById('search-input');
+      const clearSearchBtn = document.getElementById('clear-search-btn');
+      searchInput.addEventListener('input', e => {
+        state.searchQuery = e.target.value;
+        clearSearchBtn.classList.toggle('hidden', !state.searchQuery);
+        renderElementsList();
+      });
+      clearSearchBtn.addEventListener('click', () => {
+        state.searchQuery = '';
+        searchInput.value = '';
+        clearSearchBtn.classList.add('hidden');
+        renderElementsList();
+      });
+
+      // Bottom 3D Controls
+      document.getElementById('toggle-rotate-btn').addEventListener('click', () => {
+        state.autoRotate = !state.autoRotate;
+        const indicator = document.getElementById('rotate-indicator');
+        indicator.className = `w-2 h-2 rounded-full ${state.autoRotate ? 'bg-emerald-400' : 'bg-slate-500'}`;
+      });
+
+      document.getElementById('reset-camera-btn').addEventListener('click', () => {
+        orbit.targetTheta = 0.55;
+        orbit.targetPhi = 1.18;
+        orbit.targetRadius = 16.5;
+      });
+
+      document.getElementById('toggle-labels-btn').addEventListener('click', e => {
+        state.showLabels = !state.showLabels;
+        const span = e.currentTarget.querySelector('span');
+        if (span) span.textContent = `Labels: ${state.showLabels ? 'ON' : 'OFF'}`;
+      });
+
+      // Pulse 3D Pathways button
+      document.getElementById('pulse-connections-btn').addEventListener('click', () => {
+        state.pulseEnergy = 1.4;
+      });
+
+      // Mobile drawer toggles
+      document.getElementById('toggle-left-btn').addEventListener('click', () => {
+        document.getElementById('left-dock').classList.toggle('-translate-x-[110%]');
+        document.getElementById('right-inspector').classList.add('translate-x-[110%]');
+      });
+      document.getElementById('toggle-right-btn').addEventListener('click', () => {
+        document.getElementById('right-inspector').classList.toggle('translate-x-[110%]');
+        document.getElementById('left-dock').classList.add('-translate-x-[110%]');
+      });
+      document.getElementById('close-right-btn').addEventListener('click', () => {
+        document.getElementById('right-inspector').classList.add('translate-x-[110%]');
+      });
+
+      // Matrix Modal Controls
+      const matrixModal = document.getElementById('matrix-modal');
+      const openMatrix = () => {
+        matrixModal.classList.remove('hidden');
+        document.getElementById('view-matrix-btn').classList.add('bg-emerald-500/20', 'text-emerald-300', 'border', 'border-emerald-500/30');
+        document.getElementById('view-matrix-btn').classList.remove('text-slate-400');
+        document.getElementById('view-3d-btn').classList.remove('bg-emerald-500/20', 'text-emerald-300', 'border', 'border-emerald-500/30');
+        document.getElementById('view-3d-btn').classList.add('text-slate-400');
+      };
+      const closeMatrix = () => {
+        matrixModal.classList.add('hidden');
+        document.getElementById('view-3d-btn').classList.add('bg-emerald-500/20', 'text-emerald-300', 'border', 'border-emerald-500/30');
+        document.getElementById('view-3d-btn').classList.remove('text-slate-400');
+        document.getElementById('view-matrix-btn').classList.remove('bg-emerald-500/20', 'text-emerald-300', 'border', 'border-emerald-500/30');
+        document.getElementById('view-matrix-btn').classList.add('text-slate-400');
+      };
+
+      document.getElementById('view-matrix-btn').addEventListener('click', openMatrix);
+      document.getElementById('open-matrix-from-inspector').addEventListener('click', openMatrix);
+      document.getElementById('view-3d-btn').addEventListener('click', closeMatrix);
+      document.getElementById('close-matrix-btn').addEventListener('click', closeMatrix);
+
+      // Copy Table to Clipboard (using document.execCommand for iframe safety)
+      document.getElementById('copy-matrix-btn').addEventListener('click', () => {
+        const plainText = Object.values(CONVERSION_LAYERS).map(layer => {
+          const tax = layer.taxonomy.map(t => `- ${t.group}: ${t.items}`).join('\n');
+          const apps = layer.items.map(i => `- ${i.code} (${i.title}): ${i.summary}`).join('\n');
+          return `=== ${layer.name} ===\nCore Elements:\n${tax}\nRoutine Hospital Applications:\n${apps}`;
+        }).join('\n\n');
+
+        const textarea = document.createElement('textarea');
+        textarea.value = plainText;
+        document.body.appendChild(textarea);
+        textarea.select();
+        try {
+          document.execCommand('copy');
+          showToast('Complete Medemer Hospital Matrix copied!');
+        } catch (err) {
+          showToast('Unable to copy text');
+        }
+        document.body.removeChild(textarea);
+      });
+
+      // Print / Export PDF
+      document.getElementById('print-matrix-btn').addEventListener('click', () => {
+        window.print();
+      });
+    }
+
+    /**
+     * ============================================================================
+     * INITIALIZE ON WINDOW LOAD
+     * ============================================================================
+     */
+    window.onload = function () {
+      init3DScene();
+      renderDeptPills();
+      renderElementsList();
+      renderInspector();
+      renderFullMatrixTable();
+      bindUIEvents();
+      animate();
+    };
+  </script>
+</body>
+</html>
